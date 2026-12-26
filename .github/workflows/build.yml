@@ -1,0 +1,57 @@
+name: Build APK
+run-name: 'Build APK: ${{ inputs.app_name }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: App Name
+        required: true
+      start_url:
+        description: App URL
+        required: true
+      application_id:
+        description: App ID
+        required: true
+        default: pw.hexed.hermit.example
+      icon_url:
+        description: Logo URL
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    name: Build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Replace Strings
+        run: |
+          sed -i 's|applicationId = "org.example.liteapp"|applicationId = "${{ inputs.application_id }}"|' liteappstarter/build.gradle.kts
+          sed -i 's|resValue("string", "start_url", "https://example.org/")|resValue("string", "start_url", "${{ inputs.start_url }}")|' liteappstarter/build.gradle.kts
+          sed -i 's|resValue("string", "app_name", "Example")|resValue("string", "app_name", "${{ inputs.app_name }}")|' liteappstarter/build.gradle.kts
+
+      - name: Download Logo
+        if: inputs.icon_url != ''
+        run: curl -fsSL -o liteappstarter/src/main/res/mipmap-xxxhdpi/ic_launcher.png "${{ inputs.icon_url }}"
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build APK
+        run: |
+          ./gradlew assembleDebug
+          mv -v liteappstarter/build/outputs/apk/debug/*.apk ${{ inputs.application_id }}.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.app_name }}
+          path: ${{ inputs.application_id }}.apk
